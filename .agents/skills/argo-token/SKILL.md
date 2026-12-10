@@ -62,7 +62,20 @@ argo-token env               # 打印 ~/.zshrc 片段（不含 token）
 | `1` | 服务器拒绝 token（401/403），**没有写入任何文件** | 让用户换 token，别重试同一个 |
 | `2` | 用法错误、网络不通、配置缺失 | 看 stderr；网络问题可重试 |
 
-## 3. 文件位置
+## 3. 用 hmck 统一管理
+
+`hmck` 负责安装、升级、运行和刷新 `argo-token`；人类使用 `argo-token` 的 TUI，agent 使用非交互 CLI：
+
+```bash
+hmck install argo-token
+hmck upgrade argo-token
+hmck run argo-token status --json
+hmck run argo-token check --json
+```
+
+`hmck install` 或 `hmck upgrade` 完成后会自动刷新已安装的 `argo-token` skill。需要只刷新所有已安装工具的说明时运行 `hmck skill`。不要让 agent 启动无参数的 `argo-token` TUI，也不要绕过 `argo-token` 直接读取或修改配置和 token 文件。
+
+## 4. 文件位置
 
 | 文件 | 内容 | 权限 |
 | --- | --- | --- |
@@ -72,7 +85,7 @@ argo-token env               # 打印 ~/.zshrc 片段（不含 token）
 
 仓库里不出现这三类文件的真实内容。
 
-## 4. shell 集成
+## 5. shell 集成
 
 `argo-token env` 打印的片段（`~/.zshrc` 里一份即可）：
 
@@ -96,7 +109,7 @@ argocd() {
 env 文件不参与多端同步，是由配置生成的：每次读配置都会核对它，对不上（比如刚从另一台
 机器同步下来、里面还是那边的路径）就按本机配置重写。
 
-## 5. 常见问题
+## 6. 常见问题
 
 | 现象 | 原因 / 处理 |
 | --- | --- |
@@ -109,9 +122,10 @@ env 文件不参与多端同步，是由配置生成的：每次读配置都会�
 | TUI 打不开 | 需要真终端；在脚本/CI 里用 `argo-token set` |
 | 想换 token 文件位置 | TUI 改「保存到」，或 `set -token-file PATH`；env 会跟着更新 |
 
-## 6. 在本仓库里改代码时
+## 7. 在本仓库里改代码时
 
+- 用 `npx --yes skills@1.10.1 install --frozen-lockfile --agent claude-code` 校验或恢复锁定的构建副本；不要手工修改副本，修改 skill 应在 `hongmengchen/skills` 中进行。
 - 版本号在 `main.go` 的 `var version`。
-- 改完跑 `gofmt -l .`、`go vet ./...`、`go test ./...`、`go build -o argo-token .`。
-- 测试一律用 `httptest` 假服务和临时 HOME，**不要碰真实的 `~/.argocd`**。
+- 改完检查 `gofmt -l .`、`go vet ./...` 和 `go build -o argo-token .`。`go test ./...` 只在不挂载用户目录、凭据或配置的隔离环境中运行；不要在 Windows 主机直接运行完整测试。
+- 测试使用 `httptest` 假服务和临时配置。Windows 的用户目录还取决于 `USERPROFILE`、`APPDATA` 等，仅设置临时 `HOME` 不能保护真实配置。
 - 不要往仓库里写公司内部信息（真实 Argo 域名、账号、token），示例用 `argocd.example.com`、`alice`。

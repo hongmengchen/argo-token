@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "argo-token": {
+      "commit": "36f135390159cbc16e7e6df14a86c2d53bc7af2e",
+      "computedHash": "9171a94f4990648d4698c3dbebdd244dbdb51bd125eb77dca7dad527bee25501",
+      "skillPath": "argo-token/SKILL.md",
+      "source": "hongmengchen/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
