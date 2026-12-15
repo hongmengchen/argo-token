@@ -3,7 +3,7 @@
   "id": "argo-token",
   "name": "Argo Token",
   "description": "管理 Argo CD 服务器和只读凭据",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "repository": "hongmengchen/argo-token",
   "runtime": "tui",
   "engines": {
@@ -20,5 +20,31 @@
     "linux/arm64",
     "windows/amd64",
     "windows/arm64"
-  ]
+  ],
+  "desk": {
+    "label": "Argo",
+    "letter": "A",
+    "color": "#c1512e",
+    "title": "配置 Argo CD 连接",
+    "hint": "填写服务器地址和凭据，按 Enter 验证后保存。",
+    "config": "使用当前用户的 Argo Token 设置和 ~/.argocd 目录。",
+    "keys": [
+      [
+        "↑ ↓",
+        "切换字段"
+      ],
+      [
+        "Enter",
+        "下一项或验证保存"
+      ],
+      [
+        "Ctrl + T",
+        "切换 gRPC-Web"
+      ],
+      [
+        "Esc",
+        "退出工具"
+      ]
+    ]
+  }
 }
