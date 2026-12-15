@@ -11,6 +11,20 @@
 - 验证失败（401/403）绝不覆盖原来能用的 token
 - 不依赖 `argocd login`，也不把 token 放进全局环境
 
+## Harness Terminal 插件
+
+可以独立使用，也可以从 [Harness Terminal](https://github.com/hongmengchen/harness-terminal) 的终端列表打开。两种入口使用同一个可执行文件和现有配置。退出插件后返回管理器。
+
+```sh
+hmck install argo-token
+hmck run argo-token
+hmck plugin lock argo-token
+hmck plugin unlock argo-token
+hmck upgrade argo-token
+```
+
+[插件清单](plugin.json) 随二进制一同发布。运行 `argo-token --plugin-manifest` 可离线查看，不读取用户配置。使用 `hmck plugin disable argo-token` 停用管理器入口，`hmck plugin enable argo-token` 恢复。停用和锁定只约束管理器，独立命令仍可使用。
+
 ## 安装
 
 从源码构建需要 Go 1.24+。Skill 的唯一维护源是 [skills 仓库](https://github.com/hongmengchen/skills/tree/main/argo-token)；本仓库跟踪 `.agents/skills/argo-token/` 中由工具生成的锁定版本，供源码构建和 `go install` 使用，不要手工修改。更新 skill 时应通过 skills 工具同步，并同时提交生成副本与锁文件。发布的二进制已内嵌 skill，无需运行时联网下载。

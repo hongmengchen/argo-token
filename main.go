@@ -12,9 +12,13 @@ import (
 	"time"
 )
 
-var version = "0.1.3"
+var version = "0.2.0"
 
 func main() {
+	if pluginInfo(os.Args[1:], os.Stdout) {
+		return
+	}
+
 	os.Exit(run(os.Args[1:]))
 }
 
@@ -51,6 +55,7 @@ func usage(w io.Writer) {
 	fmt.Fprintf(w, `argo-token v%s — 给本机 argocd CLI 配置服务器和只读 token
 
 用法:
+  argo-token --plugin-manifest  输出 Harness Terminal 插件清单（不读取配置）
   argo-token                  打开 TUI：填服务器、粘贴 token，验证通过后写入
   argo-token status           看当前配置（不回显 token）
   argo-token check            用已保存的 token 连服务器验证

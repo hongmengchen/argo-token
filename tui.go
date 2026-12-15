@@ -381,7 +381,7 @@ func (m model) viewForm() string {
 	b.WriteString("\n")
 	b.WriteString(styles.Hints(
 		"↑↓", "切字段", "enter", "下一个/保存验证", "ctrl+s", "跳过验证保存",
-		"ctrl+t", "grpc-web", "esc", "退出",
+		"ctrl+t", "grpc-web", "esc", exitHint(),
 	))
 	return b.String()
 }
@@ -392,7 +392,7 @@ func (m model) viewWorking() string {
 		label = "正在连 " + strings.TrimSpace(m.fields[0].Value()) + " 验证 token…"
 	}
 	return " " + m.spin.View() + " " + styles.Text.Render(label) + "\n\n" +
-		styles.Hints("esc", "退出")
+		styles.Hints("esc", exitHint())
 }
 
 func (m model) viewDone() string {
@@ -428,7 +428,7 @@ func (m model) viewDone() string {
 	}
 
 	b.WriteString("\n")
-	b.WriteString(styles.Hints("enter", "继续修改", "q", "退出"))
+	b.WriteString(styles.Hints("enter", "继续修改", "q", exitHint()))
 	return b.String()
 }
 

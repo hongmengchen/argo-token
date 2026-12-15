@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,8 @@ func setTestHome(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", filepath.Join(home, ".config"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	return home
 }
@@ -89,7 +92,7 @@ func TestSaveLoadConfigAndToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("config 权限应为 0600，得到 %v", st.Mode().Perm())
 	}
 
@@ -109,10 +112,10 @@ func TestSaveLoadConfigAndToken(t *testing.T) {
 		t.Fatalf("readToken = %q, %v", tok, err)
 	}
 	st, _ = os.Stat(loaded.TokenFile)
-	if st.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("token 权限应为 0600，得到 %v", st.Mode().Perm())
 	}
-	if st, _ := os.Stat(filepath.Dir(loaded.TokenFile)); st.Mode().Perm() != 0o700 {
+	if st, _ := os.Stat(filepath.Dir(loaded.TokenFile)); runtime.GOOS != "windows" && st.Mode().Perm() != 0o700 {
 		t.Errorf(".argocd 权限应为 0700，得到 %v", st.Mode().Perm())
 	}
 }
@@ -167,7 +170,7 @@ func TestWriteEnv(t *testing.T) {
 	if strings.Contains(s, "ARGOCD_AUTH_TOKEN") {
 		t.Error("env 文件里不应出现 token 本身")
 	}
-	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(path); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("env 权限应为 0600，得到 %v", st.Mode().Perm())
 	}
 
@@ -217,7 +220,7 @@ func TestLoadConfigRepairsEnvFile(t *testing.T) {
 	if !strings.Contains(string(data), "export ARGOCD_TOKEN_FILE='"+want+"'") {
 		t.Errorf("env 里的 token 路径不对:\n%s", data)
 	}
-	if strings.Contains(string(data), `\`) {
+	if runtime.GOOS != "windows" && strings.Contains(string(data), `\`) {
 		t.Errorf("env 里不该再有反斜杠路径:\n%s", data)
 	}
 
@@ -266,7 +269,7 @@ func TestSaveTokenCleansPastedJunk(t *testing.T) {
 	if got != "eyJ.aabb.cc" {
 		t.Errorf("落盘的 token = %q，杂质没清干净", got)
 	}
-	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+	if info, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Errorf("token 文件应该是 0600: %v %v", info, err)
 	}
 }
