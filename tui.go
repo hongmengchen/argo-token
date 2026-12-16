@@ -327,10 +327,8 @@ func (m model) applySaved(msg savedMsg) (tea.Model, tea.Cmd) {
 
 func (m model) View() string {
 	switch m.state {
-	case stateForm:
+	case stateForm, stateWorking:
 		return "\n" + m.viewForm() + "\n"
-	case stateWorking:
-		return "\n" + m.viewWorking() + "\n"
 	default:
 		return "\n" + m.viewDone() + "\n"
 	}
@@ -377,10 +375,14 @@ func (m model) viewForm() string {
 	}
 
 	b.WriteString("\n")
-	b.WriteString(styles.Hints(
-		"↑↓", "切字段", "enter", "下一个/保存验证", "ctrl+s", "跳过验证保存",
-		"ctrl+t", "grpc-web", "esc", exitHint(),
-	))
+	if m.state == stateWorking {
+		b.WriteString(m.viewWorking())
+	} else {
+		b.WriteString(styles.Hints(
+			"↑↓", "切字段", "enter", "下一个/保存验证", "ctrl+s", "跳过验证保存",
+			"ctrl+t", "grpc-web", "esc", exitHint(),
+		))
+	}
 	return brandHeader(m.width, m.height-lipgloss.Height(b.String())-5,
 		m.title(), styles.Dim.Render("填好服务器并粘贴 token，验证通过后保存到本机。"),
 		styles.Dim.Render("argocd 调用时会自动带上 token。")) + b.String()
@@ -391,7 +393,7 @@ func (m model) viewWorking() string {
 	if m.verifying {
 		label = "正在连 " + strings.TrimSpace(m.fields[0].Value()) + " 验证 token…"
 	}
-	return " " + m.spin.View() + " " + styles.Text.Render(label) + "\n\n" +
+	return " " + m.spin.View() + " " + styles.Text.Render(theme.Truncate(label, max(18, m.width-27))) + "    " +
 		styles.Hints("esc", exitHint())
 }
 

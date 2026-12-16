@@ -3,7 +3,7 @@
   "id": "argo-token",
   "name": "Argo Token",
   "description": "管理 Argo CD 服务器和只读凭据",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "repository": "hongmengchen/argo-token",
   "runtime": "tui",
   "engines": {
