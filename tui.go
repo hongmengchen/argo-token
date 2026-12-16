@@ -57,7 +57,7 @@ type model struct {
 	id               Identity
 	verified         bool
 
-	width int
+	width, height int
 }
 
 func newModel() model {
@@ -132,7 +132,7 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.width = msg.Width
+		m.width, m.height = msg.Width, msg.Height
 		w := m.width - 20
 		if w < 24 {
 			w = 24
@@ -337,15 +337,13 @@ func (m model) View() string {
 }
 
 func (m model) title() string {
-	return " " + styles.Title.Render("argo-token") +
+	return styles.Title.Render("argo-token") +
 		styles.Dim.Render("  v"+version+"  配置 Argo CD CLI")
 }
 
 func (m model) viewForm() string {
 	var b strings.Builder
-	b.WriteString(m.title() + "\n")
-	b.WriteString(styles.Dim.Render("  填好服务器、粘贴 token，验证通过后写入本机；argocd 每次调用自己带 token。") + "\n\n")
-
+	b.WriteString("\n")
 	for i, f := range m.fields {
 		cursor := "  "
 		label := styles.Label
@@ -383,7 +381,9 @@ func (m model) viewForm() string {
 		"↑↓", "切字段", "enter", "下一个/保存验证", "ctrl+s", "跳过验证保存",
 		"ctrl+t", "grpc-web", "esc", exitHint(),
 	))
-	return b.String()
+	return brandHeader(m.width, m.height-lipgloss.Height(b.String())-5,
+		m.title(), styles.Dim.Render("填好服务器并粘贴 token，验证通过后保存到本机。"),
+		styles.Dim.Render("argocd 调用时会自动带上 token。")) + b.String()
 }
 
 func (m model) viewWorking() string {

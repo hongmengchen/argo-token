@@ -1,6 +1,17 @@
-# argo-token
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/horizontal-dark.png">
+    <img src="docs/brand/horizontal.png" width="282" alt="Argo Token">
+  </picture>
+</h1>
 
-给这台机器上的 `argocd` CLI 配置 Argo CD 服务器和只读 token 的小工具。
+<p align="center">配置 Argo CD CLI 的服务器和只读凭据。</p>
+
+[标识与下载](docs/brand/README.md) · [更新记录](CHANGELOG.md) · [Harness Terminal](https://github.com/hongmengchen/harness-terminal) · [Harness Desk](https://github.com/hongmengchen/harness-desk)
+
+[![CI](https://github.com/hongmengchen/argo-token/actions/workflows/ci.yml/badge.svg)](https://github.com/hongmengchen/argo-token/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hongmengchen/argo-token)](https://github.com/hongmengchen/argo-token/releases)
+[![License](https://img.shields.io/github/license/hongmengchen/argo-token)](LICENSE)
 
 启动 TUI，填服务器、粘贴 token，验证通过后写入本机 0600 文件；`~/.zshrc` 里的
 `argocd()` 包装函数每次调用都把 token 注入到那一个进程。之后 `argocd app list`
@@ -13,7 +24,7 @@
 
 ## Harness Desk 插件
 
-[Harness Desk](https://github.com/hongmengchen/harness-desk) v1.2.1 及以上的 Windows x64 版支持这个可选插件。准备好 Node.js 24，在「插件 → 发现」搜索 **Argo Token** 并安装。点击侧栏的「Argo」，再点击右上角的「在终端打开」。在工具主界面按 Esc 退出。
+[Harness Desk](https://github.com/hongmengchen/harness-desk) v1.2.1 及以上的 Windows x64 版支持这个可选插件。准备好 Node.js 24，在「插件 → 发现」中找到 **Argo Token** 并安装。点击侧栏的「Argo」，再点击右上角的「在终端打开」。在工具主界面按 Esc 退出。
 
 ```powershell
 hd discover

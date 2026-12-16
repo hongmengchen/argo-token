@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var version = "0.2.1"
+var version = "0.2.2"
 
 func main() {
 	if pluginInfo(os.Args[1:], os.Stdout) {
