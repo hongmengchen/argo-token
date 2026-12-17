@@ -26,7 +26,8 @@
     "color": "#da621e",
     "title": "配置 Argo CD 连接",
     "hint": "填写服务器地址和凭据，按 Enter 验证后保存。",
-    "config": "使用当前用户的 Argo Token 设置和 ~/.argocd 目录。",
+    "config": "使用当前用户的 Argo Token 设置和 ~/.argocd 目录。启用后自动检查到期时间和 HTTPS 登录状态，砚青提醒可直接打开工具。",
+    "credentialAlerts": { "watch": ["home/.argocd/token", "appData/argo-token/config.json"] },
     "keys": [
       [
         "↑ ↓",

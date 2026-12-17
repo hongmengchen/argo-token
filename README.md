@@ -24,6 +24,10 @@
 
 ## Harness Desk 插件
 
+新版插件启用后会随 HD 在后台检查。打开砚青可接收临期和异常提醒，点击消息直接进入 Argo Token。后台只读本工具保存的配置和凭据，不会修改 shell 配置或自动换新。仅使用 HTTPS，不跟随重定向。通过 Argo CD 的用户信息接口核实身份，必要时复用项目角色的只读验证。权限不足和连接失败会单独标明。
+
+可运行 `argo-token alerts --json` 查看供 HD 使用的脱敏状态。到期时间来自 JWT 的 `exp`，未声明时无法预测过期时间。配置缺失或已主动清除凭据时无提醒。
+
 [Harness Desk](https://github.com/hongmengchen/harness-desk) v1.2.1 及以上的 Windows x64 版支持这个可选插件。准备好 Node.js 24，在「插件 → 发现」中找到 **Argo Token** 并安装。点击侧栏的「Argo」，再点击右上角的「在终端打开」。在工具主界面按 Esc 退出。
 
 ```powershell
