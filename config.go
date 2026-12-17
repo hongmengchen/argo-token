@@ -61,6 +61,15 @@ func envPath() (string, error) {
 
 // loadConfig 读配置；文件不存在时返回默认值，ok=false。
 func loadConfig() (cfg *Config, path string, ok bool, err error) {
+	cfg, path, ok, err = readConfig()
+	if ok && err == nil {
+		syncEnvFile(cfg)
+	}
+	return
+}
+
+// Background probes must never repair or rewrite the user's shell integration.
+func readConfig() (cfg *Config, path string, ok bool, err error) {
 	path, err = configPath()
 	if err != nil {
 		return nil, "", false, err
@@ -77,7 +86,6 @@ func loadConfig() (cfg *Config, path string, ok bool, err error) {
 		return nil, path, false, fmt.Errorf("解析 %s 失败: %w", shortenHome(path), err)
 	}
 	normalizeConfig(cfg)
-	syncEnvFile(cfg)
 	return cfg, path, true, nil
 }
 

@@ -15,6 +15,7 @@ import (
 // ErrAuth 表示服务器明确拒绝了 token（401/403），跟网络不通区分开：
 // 被拒绝不该覆盖原来能用的 token，网络问题则可以重试。
 var ErrAuth = errors.New("token 被服务器拒绝")
+var errForbidden = fmt.Errorf("%w，访问权限不足", ErrAuth)
 
 // Identity 是 /api/v1/session/userinfo + /api/version 的结果。
 type Identity struct {
@@ -39,13 +40,22 @@ func verify(ctx context.Context, server, token string) (Identity, error) {
 	}
 
 	client := &http.Client{Timeout: 12 * time.Second}
+	id, err := verifyIdentity(ctx, client, base, token)
+	if err == nil {
+		id.ServerVersion = serverVersion(ctx, client, base, token)
+	}
+	return id, err
+}
 
+func verifyIdentity(ctx context.Context, client *http.Client, base, token string) (Identity, error) {
 	body, status, err := getJSON(ctx, client, base+"/api/v1/session/userinfo", token)
 	if err != nil {
 		return Identity{}, err
 	}
 	switch {
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+	case status == http.StatusForbidden:
+		return Identity{}, fmt.Errorf("%w（HTTP 403：%s）", errForbidden, snippet(body))
+	case status == http.StatusUnauthorized:
 		return Identity{}, fmt.Errorf("%w（HTTP %d：%s）", ErrAuth, status, snippet(body))
 	case status != http.StatusOK:
 		return Identity{}, fmt.Errorf("userinfo 返回 HTTP %d: %s", status, snippet(body))
@@ -68,7 +78,7 @@ func verify(ctx context.Context, server, token string) (Identity, error) {
 		}
 	}
 
-	id := Identity{User: info.User, Issuer: info.Iss, ServerVersion: serverVersion(ctx, client, base, token)}
+	id := Identity{User: info.User, Issuer: info.Iss}
 	return id, nil
 }
 
@@ -85,7 +95,7 @@ func probeApplications(ctx context.Context, client *http.Client, base, token str
 	case http.StatusUnauthorized:
 		return fmt.Errorf("%w（HTTP 401：%s）", ErrAuth, snippet(body))
 	case http.StatusForbidden:
-		return fmt.Errorf("%w：能登录，但没有列应用的权限（HTTP 403：%s）", ErrAuth, snippet(body))
+		return fmt.Errorf("%w：能登录，但没有列应用的权限（HTTP 403：%s）", errForbidden, snippet(body))
 	default:
 		return fmt.Errorf("applications 返回 HTTP %d: %s", status, snippet(body))
 	}
