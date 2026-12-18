@@ -55,6 +55,8 @@ hmck upgrade argo-token
 
 ## 安装
 
+安装 Node.js 后可运行 `npm install -g @hongmengchen/argo-token`；HT 也可直接从 npm 安装原生程序。
+
 从源码构建需要 Go 1.24+。Skill 的唯一维护源是 [skills 仓库](https://github.com/hongmengchen/skills/tree/main/argo-token)；本仓库跟踪 `.agents/skills/argo-token/` 中由工具生成的锁定版本，供源码构建和 `go install` 使用，不要手工修改。更新 skill 时应通过 skills 工具同步，并同时提交生成副本与锁文件。发布的二进制已内嵌 skill，无需运行时联网下载。
 
 使用 Node.js 22.20.0+ 校验或恢复锁定版本：
