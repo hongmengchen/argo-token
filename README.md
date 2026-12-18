@@ -13,6 +13,10 @@
 [![Release](https://img.shields.io/github/v/release/hongmengchen/argo-token)](https://github.com/hongmengchen/argo-token/releases)
 [![License](https://img.shields.io/github/license/hongmengchen/argo-token)](LICENSE)
 
+![Argo Token 配置界面](docs/screenshot.png)
+
+*当前 TUI 界面使用隔离的示例配置；截图不含真实凭据。*
+
 启动 TUI，填服务器、粘贴 token，验证通过后写入本机 0600 文件；`~/.zshrc` 里的
 `argocd()` 包装函数每次调用都把 token 注入到那一个进程。之后 `argocd app list`
 直接用，不用每次 `argocd login`。
@@ -83,17 +87,7 @@ argocd version --client    # CLI 版本
 argo-token
 ```
 
-```
- argo-token  v0.1.0  配置 Argo CD CLI
-  填好服务器、粘贴 token，验证通过后写入本机；argocd 每次调用自己带 token。
-
- ❯ 服务器      https://argocd.example.com
-   token       ••••••••••••••
-   保存到      ~/.argocd/token
-   grpc-web    [开]  ctrl+t 切换（服务器在反向代理后面时开）
-
-   ↑↓ 切字段  ·  enter 下一个/保存验证  ·  ctrl+s 跳过验证保存  ·  ctrl+t grpc-web  ·  esc 退出
-```
+当前界面见上方截图。
 
 - token 输入是掩码，可以直接粘贴；前面带的 `Bearer `、`ARGOCD_AUTH_TOKEN=`、引号和折行会自动清掉。已有 token 时留空表示沿用
 - 服务器可以只写域名，自动补 `https://`
