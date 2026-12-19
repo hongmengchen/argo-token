@@ -39,10 +39,16 @@ func verify(ctx context.Context, server, token string) (Identity, error) {
 		return Identity{}, fmt.Errorf("token 是空的")
 	}
 
-	client := &http.Client{Timeout: 12 * time.Second}
+	client := &http.Client{
+		Timeout:       12 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	id, err := verifyIdentity(ctx, client, base, token)
 	if err == nil {
-		id.ServerVersion = serverVersion(ctx, client, base, token)
+		// Optional metadata must not hold a successful login for another full timeout.
+		versionCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+		defer cancel()
+		id.ServerVersion = serverVersion(versionCtx, client, base, token)
 	}
 	return id, err
 }
@@ -91,6 +97,11 @@ func probeApplications(ctx context.Context, client *http.Client, base, token str
 	}
 	switch status {
 	case http.StatusOK:
+		// A reverse proxy can return its sign-in page with HTTP 200.
+		var list map[string]json.RawMessage
+		if json.Unmarshal(body, &list) != nil || list == nil {
+			return errors.New("无法识别 applications 响应，请检查登录状态和服务器地址")
+		}
 		return nil
 	case http.StatusUnauthorized:
 		return fmt.Errorf("%w（HTTP 401：%s）", ErrAuth, snippet(body))
@@ -154,7 +165,11 @@ func getJSON(ctx context.Context, client *http.Client, u, token string) ([]byte,
 		return nil, 0, fmt.Errorf("连不上 %s: %w", u, unwrapNetErr(err))
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	const maxBody = 1 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if len(body) > maxBody {
+		return nil, resp.StatusCode, errors.New("服务器响应过大")
+	}
 	if err != nil {
 		return nil, resp.StatusCode, err
 	}
