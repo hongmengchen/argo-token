@@ -143,11 +143,12 @@ func writeEnv(c *Config) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return path, writeFileAtomic(path, envData(c), 0o600)
+}
+
+func envData(c *Config) []byte {
 	head := "# 由 argo-token 生成（" + time.Now().Format("2006-01-02 15:04") + "），下次保存会覆盖，别手改\n"
-	if err := writeFileAtomic(path, []byte(head+envBody(c)), 0o600); err != nil {
-		return path, err
-	}
-	return path, nil
+	return []byte(head + envBody(c))
 }
 
 // envBody 是真正给 shell source 的那几行。单独拎出来，好拿它和已有的 env
@@ -182,7 +183,15 @@ func syncEnvFile(c *Config) {
 	if old, err := os.ReadFile(path); err == nil && envRest(string(old)) == envBody(c) {
 		return
 	}
-	_, _ = writeEnv(c)
+	unlock, err := lockSave()
+	if err != nil {
+		return
+	}
+	defer unlock()
+	// A concurrent save may have superseded the configuration we read.
+	if latest, _, ok, err := readConfig(); err == nil && ok && *latest == *c {
+		_, _ = writeEnv(c)
+	}
 }
 
 // envRest 去掉 env 文件里的注释行，剩下的就是要比对的内容。
@@ -218,34 +227,12 @@ func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("创建目录 %s 失败: %w", shortenHome(dir), err)
 	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".argo-token-*")
+	tmp, err := stageFile(path, data, mode)
 	if err != nil {
 		return err
 	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := tmp.Chmod(mode); err != nil {
-		tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return err
-	}
-	return os.Chmod(path, mode)
+	defer os.Remove(tmp)
+	return os.Rename(tmp, path)
 }
 
 // expandHome 把 ~、~/x、~\x 展开成绝对路径。

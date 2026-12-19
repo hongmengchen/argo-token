@@ -26,6 +26,14 @@
 - 验证失败（401/403）绝不覆盖原来能用的 token
 - 不依赖 `argocd login`，也不把 token 放进全局环境
 
+## Harness Desk 2 原生入口
+
+`v2/plugin.json` 声明 Windows x64 的 CLI 和 TUI，均使用包根目录的 `argo-token.exe`。后台直接调用 `argo-token --hd-check-v2`，无需交互。成功输出时退出码为 0，标准输出只有一个 JSON 对象，例如 `{"protocol":2,"status":"ok","message":"凭据检查通过"}`。状态以 `status` 为准，`message` 为固定文案。旧版 `plugin.json`、`--plugin-manifest` 和独立构建保留。
+
+检查已保存的 Argo CD 配置及绝对路径的凭据文件。只通过 HTTPS 查询身份，不修复 env。JWT 已到期或服务器返回 401 时报告 `invalid`。验证通过且剩余时间不超过 24 小时时报告 `expiring`。已清除凭据、403、网络异常和保存进行中返回 `unknown`。
+
+`set`、TUI 验证保存和跳过验证保存共用同一写入流程。先在各目标目录准备配置、凭据和 env 的新文件与恢复副本，再逐个替换。目标重复、是目录或符号链接时拒绝写入。替换失败会逆序还原，首次创建的文件会撤回。如果外部编辑导致无法回滚，会报告保留的原件路径。副本可能包含凭据，请勿分享。跨文件替换不能保证断电原子性。异常退出后需先确认没有其他写入任务，核对三份文件和残留的 `.argo-token-*` 之后，再移除配置目录下残留的空 `config.json.lock` 目录。
+
 ## Harness Desk 插件
 
 新版插件启用后会随 HD 在后台检查。打开砚青可接收临期和异常提醒，点击消息直接进入 Argo Token。后台只读本工具保存的配置和凭据，不会修改 shell 配置或自动换新。仅使用 HTTPS，不跟随重定向。通过 Argo CD 的用户信息接口核实身份，必要时复用项目角色的只读验证。权限不足和连接失败会单独标明。
@@ -116,8 +124,7 @@ argocd() {
 
 `~/.argocd/env` 由工具生成，只有地址、`--grpc-web`、token 路径，没有 token 本身。
 函数每次调用都会重新 source 它，所以在 TUI 里改完配置不用重开 shell。
-它不参与多端同步：配置可能从另一台机器（比如 Windows）同步过来，`argo-token` 每次读配置都会
-按本机情况核对 env，对不上就重写，所以拉完配置直接就能用。
+从其他机器同步配置后，可以运行 `argo-token status` 或 `argo-token check` 核对并修复本机 env。打开编辑表单或后台检查时不会重写 env。
 
 `ARGOCD_SERVER` 只写主机名（`argocd` CLI 不认 `https://` 前缀，会拼成 `https://https//…`）；
 服务器用 `http://` 时自动加 `--plaintext`。

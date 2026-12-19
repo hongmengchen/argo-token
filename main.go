@@ -15,6 +15,12 @@ import (
 var version = "0.2.7"
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--hd-check-v2" {
+		if err := writeHDCheck(os.Stdout, hdCheck()); err != nil {
+			os.Exit(2)
+		}
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "alerts" && os.Args[2] == "--json" {
 		printCredentialAlert()
 		return
@@ -59,6 +65,7 @@ func usage(w io.Writer) {
 	fmt.Fprintf(w, `argo-token v%s — 给本机 argocd CLI 配置服务器和只读 token
 
 用法:
+  argo-token --hd-check-v2      只读检查，输出 HD 2 脱敏 JSON
   argo-token --plugin-manifest  输出 Harness Terminal 插件清单（不读取配置）
   argo-token                  打开 TUI：填服务器、粘贴 token，验证通过后写入
   argo-token status           看当前配置（不回显 token）
@@ -256,7 +263,7 @@ func runSet(args []string) int {
 		return 2
 	}
 
-	cfg, _, _, err := loadConfig()
+	cfg, _, _, err := readConfig()
 	if err != nil {
 		cfg = defaultConfig()
 	}
@@ -314,18 +321,9 @@ func runSet(args []string) int {
 		id = &got
 	}
 
-	cfgPath, err := saveConfig(cfg)
+	cfgPath, envP, err := saveCredentials(cfg, token)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "错误: 保存配置失败: %v\n", err)
-		return 2
-	}
-	if err := saveToken(cfg.TokenFile, token); err != nil {
-		fmt.Fprintf(os.Stderr, "错误: 保存 token 失败: %v\n", err)
-		return 2
-	}
-	envP, err := writeEnv(cfg)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "错误: 写 env 失败: %v\n", err)
+		fmt.Fprintf(os.Stderr, "错误: 保存失败: %v\n", err)
 		return 2
 	}
 
@@ -365,7 +363,13 @@ func runClear(args []string) int {
 		fmt.Fprintln(os.Stderr, "参数不对：argo-token clear")
 		return 2
 	}
-	cfg, _, _, err := loadConfig()
+	unlock, err := lockSave()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	defer unlock()
+	cfg, _, _, err := readConfig()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "错误: %v\n", err)
 		return 2

@@ -57,6 +57,10 @@ func TestArgoAlertReadOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := argoAlert(ctx, srv.Client().Transport)
+		status := map[string]hdStatus{"ok": hdOK, "redirect": hdUnknown, "bad": hdInvalid, "denied": hdUnknown, "down": hdUnknown}[endpoint]
+		if gotStatus := probeArgoStatus(ctx, srv.Client().Transport); gotStatus != status {
+			t.Fatalf("%s: %s", endpoint, gotStatus)
+		}
 		b, _ := json.Marshal(got)
 		if got.Problem != want || strings.Contains(string(b), "private") {
 			t.Fatal(endpoint, got)
@@ -65,7 +69,7 @@ func TestArgoAlertReadOnly(t *testing.T) {
 			t.Fatal("modified env")
 		}
 	}
-	if calls.Load() != 5 {
+	if calls.Load() != 10 {
 		t.Fatal("followed redirect or probed extra endpoint")
 	}
 	for _, delta := range []int64{-5, 300} {
@@ -74,12 +78,23 @@ func TestArgoAlertReadOnly(t *testing.T) {
 		if err := saveToken(cfg.TokenFile, token); err != nil {
 			t.Fatal(err)
 		}
+		cfg.Server = srv.URL + "/ok"
+		if _, err := saveConfig(cfg); err != nil {
+			t.Fatal(err)
+		}
+		want := hdExpiring
+		if delta < 0 {
+			want = hdInvalid
+		}
+		if status := probeArgoStatus(ctx, srv.Client().Transport); status != want {
+			t.Fatal(status)
+		}
 		got := argoAlert(ctx, srv.Client().Transport)
 		if got.ExpiresAt != exp || got.IssuedAt != 1 {
 			t.Fatal(got)
 		}
 	}
-	if calls.Load() != 6 {
+	if calls.Load() != 12 {
 		t.Fatal("expired credential sent")
 	}
 	if err := os.Remove(cfg.TokenFile); err != nil {
@@ -87,5 +102,8 @@ func TestArgoAlertReadOnly(t *testing.T) {
 	}
 	if got := argoAlert(ctx, nil); got != (credentialAlert{}) {
 		t.Fatal("logout", got)
+	}
+	if hdCheck() != hdUnknown {
+		t.Fatal("logout must be unknown")
 	}
 }

@@ -51,16 +51,9 @@ func (m model) saveCmd(verifyIt bool) tea.Cmd {
 			id = got
 		}
 
-		cfgPath, err := saveConfig(cfg)
+		cfgPath, envP, err := saveCredentials(cfg, token)
 		if err != nil {
-			return savedMsg{err: fmt.Errorf("保存配置失败: %w", err)}
-		}
-		if err := saveToken(cfg.TokenFile, token); err != nil {
-			return savedMsg{err: fmt.Errorf("保存 token 失败: %w", err)}
-		}
-		envP, err := writeEnv(cfg)
-		if err != nil {
-			return savedMsg{err: fmt.Errorf("写 env 失败: %w", err)}
+			return savedMsg{err: fmt.Errorf("保存失败: %w", err)}
 		}
 		return savedMsg{
 			cfg: cfg, cfgPath: cfgPath, envPath: envP,
@@ -79,7 +72,7 @@ func (m model) applySaved(msg savedMsg) (tea.Model, tea.Cmd) {
 			m.note += "。没有写入任何文件；换一个 token 再试"
 			m.setFocus(1)
 		case m.verifying:
-			m.note += "。没有写入；修好后按 enter 重试，或 ctrl+s 跳过验证直接保存"
+			m.note += "。请检查后按 enter 重试"
 		}
 		return m, textinput.Blink
 	}

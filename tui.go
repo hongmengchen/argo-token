@@ -53,7 +53,7 @@ type model struct {
 }
 
 func newModel() model {
-	cfg, cfgPath, _, err := loadConfig()
+	cfg, cfgPath, _, err := readConfig()
 	if cfg == nil {
 		cfg = defaultConfig()
 	}
