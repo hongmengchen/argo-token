@@ -15,6 +15,7 @@ import (
 // ErrAuth 表示服务器明确拒绝了 token（401/403），跟网络不通区分开：
 // 被拒绝不该覆盖原来能用的 token，网络问题则可以重试。
 var ErrAuth = errors.New("token 被服务器拒绝")
+var errForbidden = fmt.Errorf("%w，访问权限不足", ErrAuth)
 
 // Identity 是 /api/v1/session/userinfo + /api/version 的结果。
 type Identity struct {
@@ -38,14 +39,29 @@ func verify(ctx context.Context, server, token string) (Identity, error) {
 		return Identity{}, fmt.Errorf("token 是空的")
 	}
 
-	client := &http.Client{Timeout: 12 * time.Second}
+	client := &http.Client{
+		Timeout:       12 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	id, err := verifyIdentity(ctx, client, base, token)
+	if err == nil {
+		// Optional metadata must not hold a successful login for another full timeout.
+		versionCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+		defer cancel()
+		id.ServerVersion = serverVersion(versionCtx, client, base, token)
+	}
+	return id, err
+}
 
+func verifyIdentity(ctx context.Context, client *http.Client, base, token string) (Identity, error) {
 	body, status, err := getJSON(ctx, client, base+"/api/v1/session/userinfo", token)
 	if err != nil {
 		return Identity{}, err
 	}
 	switch {
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+	case status == http.StatusForbidden:
+		return Identity{}, fmt.Errorf("%w（HTTP 403：%s）", errForbidden, snippet(body))
+	case status == http.StatusUnauthorized:
 		return Identity{}, fmt.Errorf("%w（HTTP %d：%s）", ErrAuth, status, snippet(body))
 	case status != http.StatusOK:
 		return Identity{}, fmt.Errorf("userinfo 返回 HTTP %d: %s", status, snippet(body))
@@ -68,7 +84,7 @@ func verify(ctx context.Context, server, token string) (Identity, error) {
 		}
 	}
 
-	id := Identity{User: info.User, Issuer: info.Iss, ServerVersion: serverVersion(ctx, client, base, token)}
+	id := Identity{User: info.User, Issuer: info.Iss}
 	return id, nil
 }
 
@@ -81,11 +97,16 @@ func probeApplications(ctx context.Context, client *http.Client, base, token str
 	}
 	switch status {
 	case http.StatusOK:
+		// A reverse proxy can return its sign-in page with HTTP 200.
+		var list map[string]json.RawMessage
+		if json.Unmarshal(body, &list) != nil || list == nil {
+			return errors.New("无法识别 applications 响应，请检查登录状态和服务器地址")
+		}
 		return nil
 	case http.StatusUnauthorized:
 		return fmt.Errorf("%w（HTTP 401：%s）", ErrAuth, snippet(body))
 	case http.StatusForbidden:
-		return fmt.Errorf("%w：能登录，但没有列应用的权限（HTTP 403：%s）", ErrAuth, snippet(body))
+		return fmt.Errorf("%w：能登录，但没有列应用的权限（HTTP 403：%s）", errForbidden, snippet(body))
 	default:
 		return fmt.Errorf("applications 返回 HTTP %d: %s", status, snippet(body))
 	}
@@ -144,7 +165,11 @@ func getJSON(ctx context.Context, client *http.Client, u, token string) ([]byte,
 		return nil, 0, fmt.Errorf("连不上 %s: %w", u, unwrapNetErr(err))
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	const maxBody = 1 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if len(body) > maxBody {
+		return nil, resp.StatusCode, errors.New("服务器响应过大")
+	}
 	if err != nil {
 		return nil, resp.StatusCode, err
 	}

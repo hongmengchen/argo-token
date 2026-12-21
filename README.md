@@ -1,6 +1,21 @@
-# argo-token
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/horizontal-dark.png">
+    <img src="docs/brand/horizontal.png" width="282" alt="Argo Token">
+  </picture>
+</h1>
 
-给这台机器上的 `argocd` CLI 配置 Argo CD 服务器和只读 token 的小工具。
+<p align="center">配置 Argo CD CLI 的服务器和只读凭据。</p>
+
+[标识与下载](docs/brand/README.md) · [更新记录](CHANGELOG.md) · [Harness Terminal](https://github.com/hongmengchen/harness-terminal) · [Harness Desk](https://github.com/hongmengchen/harness-desk)
+
+[![CI](https://github.com/hongmengchen/argo-token/actions/workflows/ci.yml/badge.svg)](https://github.com/hongmengchen/argo-token/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hongmengchen/argo-token)](https://github.com/hongmengchen/argo-token/releases)
+[![License](https://img.shields.io/github/license/hongmengchen/argo-token)](LICENSE)
+
+![Argo Token 配置界面](docs/screenshot.png)
+
+*当前 TUI 界面使用隔离的示例配置；截图不含真实凭据。*
 
 启动 TUI，填服务器、粘贴 token，验证通过后写入本机 0600 文件；`~/.zshrc` 里的
 `argocd()` 包装函数每次调用都把 token 注入到那一个进程。之后 `argocd app list`
@@ -11,7 +26,48 @@
 - 验证失败（401/403）绝不覆盖原来能用的 token
 - 不依赖 `argocd login`，也不把 token 放进全局环境
 
+## Harness Desk 2 原生入口
+
+`v2/plugin.json` 声明 Windows x64 的 CLI 和 TUI，均使用包根目录的 `argo-token.exe`。后台直接调用 `argo-token --hd-check-v2`，无需交互。成功输出时退出码为 0，标准输出只有一个 JSON 对象，例如 `{"protocol":2,"status":"ok","message":"凭据检查通过"}`。状态以 `status` 为准，`message` 为固定文案。旧版 `plugin.json`、`--plugin-manifest` 和独立构建保留。
+
+检查已保存的 Argo CD 配置及绝对路径的凭据文件。只通过 HTTPS 查询身份，不修复 env。JWT 已到期或服务器返回 401 时报告 `invalid`。验证通过且剩余时间不超过 24 小时时报告 `expiring`。已清除凭据、403、网络异常和保存进行中返回 `unknown`。
+
+`set`、TUI 验证保存和跳过验证保存共用同一写入流程。先在各目标目录准备配置、凭据和 env 的新文件与恢复副本，再逐个替换。目标重复、是目录或符号链接时拒绝写入。替换失败会逆序还原，首次创建的文件会撤回。如果外部编辑导致无法回滚，会报告保留的原件路径。副本可能包含凭据，请勿分享。跨文件替换不能保证断电原子性。异常退出后需先确认没有其他写入任务，核对三份文件和残留的 `.argo-token-*` 之后，再移除配置目录下残留的空 `config.json.lock` 目录。
+
+## Harness Desk 插件
+
+新版插件启用后会随 HD 在后台检查。打开砚青可接收临期和异常提醒，点击消息直接进入 Argo Token。后台只读本工具保存的配置和凭据，不会修改 shell 配置或自动换新。仅使用 HTTPS，不跟随重定向。通过 Argo CD 的用户信息接口核实身份，必要时复用项目角色的只读验证。权限不足和连接失败会单独标明。
+
+可运行 `argo-token alerts --json` 查看供 HD 使用的脱敏状态。到期时间来自 JWT 的 `exp`，未声明时无法预测过期时间。配置缺失或已主动清除凭据时无提醒。
+
+[Harness Desk](https://github.com/hongmengchen/harness-desk) v1.2.1 及以上的 Windows x64 版支持这个可选插件。准备好 Node.js 24，在「插件 → 发现」中找到 **Argo Token** 并安装。点击侧栏的「Argo」，再点击右上角的「在终端打开」。在工具主界面按 Esc 退出。
+
+```powershell
+hd discover
+hd install argo-token --yes
+hd run argo-token --tui
+hd run argo-token --json -- --version
+```
+
+HD 插件包与独立版复用同一份 Windows 可执行文件。校验程序和查看使用说明不读取凭据。使用当前用户的 Argo Token 设置和 ~/.argocd 目录。在终端中确认的修改会影响共用配置。HD 入口不执行自动换新，由插件中心管理版本。卸载插件保留用户配置。请勿在参数中传递凭据。
+
+## Harness Terminal 插件
+
+可以独立使用，也可以从 [Harness Terminal](https://github.com/hongmengchen/harness-terminal) 的终端列表打开。两种入口使用同一个可执行文件和现有配置。退出插件后返回管理器。
+
+```sh
+hmck install argo-token
+hmck run argo-token
+hmck plugin lock argo-token
+hmck plugin unlock argo-token
+hmck upgrade argo-token
+```
+
+[插件清单](plugin.json) 随二进制一同发布。运行 `argo-token --plugin-manifest` 可离线查看，不读取用户配置。使用 `hmck plugin disable argo-token` 停用管理器入口，`hmck plugin enable argo-token` 恢复。停用和锁定只约束管理器，独立命令仍可使用。
+
 ## 安装
+
+安装 Node.js 后可运行 `npm install -g @hongmengchen/argo-token`；HT 也可直接从 npm 安装原生程序。
 
 从源码构建需要 Go 1.24+。Skill 的唯一维护源是 [skills 仓库](https://github.com/hongmengchen/skills/tree/main/argo-token)；本仓库跟踪 `.agents/skills/argo-token/` 中由工具生成的锁定版本，供源码构建和 `go install` 使用，不要手工修改。更新 skill 时应通过 skills 工具同步，并同时提交生成副本与锁文件。发布的二进制已内嵌 skill，无需运行时联网下载。
 
@@ -39,17 +95,7 @@ argocd version --client    # CLI 版本
 argo-token
 ```
 
-```
- argo-token  v0.1.0  配置 Argo CD CLI
-  填好服务器、粘贴 token，验证通过后写入本机；argocd 每次调用自己带 token。
-
- ❯ 服务器      https://argocd.example.com
-   token       ••••••••••••••
-   保存到      ~/.argocd/token
-   grpc-web    [开]  ctrl+t 切换（服务器在反向代理后面时开）
-
-   ↑↓ 切字段  ·  enter 下一个/保存验证  ·  ctrl+s 跳过验证保存  ·  ctrl+t grpc-web  ·  esc 退出
-```
+当前界面见上方截图。
 
 - token 输入是掩码，可以直接粘贴；前面带的 `Bearer `、`ARGOCD_AUTH_TOKEN=`、引号和折行会自动清掉。已有 token 时留空表示沿用
 - 服务器可以只写域名，自动补 `https://`
@@ -78,8 +124,7 @@ argocd() {
 
 `~/.argocd/env` 由工具生成，只有地址、`--grpc-web`、token 路径，没有 token 本身。
 函数每次调用都会重新 source 它，所以在 TUI 里改完配置不用重开 shell。
-它不参与多端同步：配置可能从另一台机器（比如 Windows）同步过来，`argo-token` 每次读配置都会
-按本机情况核对 env，对不上就重写，所以拉完配置直接就能用。
+从其他机器同步配置后，可以运行 `argo-token status` 或 `argo-token check` 核对并修复本机 env。打开编辑表单或后台检查时不会重写 env。
 
 `ARGOCD_SERVER` 只写主机名（`argocd` CLI 不认 `https://` 前缀，会拼成 `https://https//…`）；
 服务器用 `http://` 时自动加 `--plaintext`。

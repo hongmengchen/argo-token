@@ -1,17 +1,9 @@
 package main
 
 import (
-	"context"
-	"errors"
-	"fmt"
-	"os"
-	"strings"
-	"time"
-
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/hongmengchen/tui/theme"
 )
 
@@ -57,11 +49,11 @@ type model struct {
 	id               Identity
 	verified         bool
 
-	width int
+	width, height int
 }
 
 func newModel() model {
-	cfg, cfgPath, _, err := loadConfig()
+	cfg, cfgPath, _, err := readConfig()
 	if cfg == nil {
 		cfg = defaultConfig()
 	}
@@ -132,7 +124,7 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.width = msg.Width
+		m.width, m.height = msg.Width, msg.Height
 		w := m.width - 20
 		if w < 24 {
 			w = 24
@@ -235,219 +227,4 @@ func (m model) startSave(verifyIt bool) (tea.Model, tea.Cmd) {
 	m.note = ""
 	m.noteBad = false
 	return m, tea.Batch(m.spin.Tick, m.saveCmd(verifyIt))
-}
-
-// saveCmd 先在后台验证（可选），通过了才落盘：验证失败绝不覆盖原来能用的 token。
-func (m model) saveCmd(verifyIt bool) tea.Cmd {
-	server := strings.TrimSpace(m.fields[0].Value())
-	token := strings.TrimSpace(m.fields[1].Value())
-	tokenFile := expandHome(strings.TrimSpace(m.fields[2].Value()))
-	grpc := m.grpcWeb
-	existing := m.cfg
-
-	return func() tea.Msg {
-		cfg := &Config{Server: server, TokenFile: tokenFile, GRPCWeb: grpc}
-		normalizeConfig(cfg)
-		if cfg.Server == "" {
-			return savedMsg{err: fmt.Errorf("先填服务器地址")}
-		}
-		if token == "" {
-			if existing == nil || existing.TokenFile != cfg.TokenFile {
-				return savedMsg{err: fmt.Errorf("token 是空的：粘贴一个再保存")}
-			}
-			old, err := readToken(cfg.TokenFile)
-			if os.IsNotExist(err) {
-				return savedMsg{err: fmt.Errorf("token 是空的：粘贴一个再保存")}
-			}
-			if err != nil {
-				return savedMsg{err: fmt.Errorf("没有可沿用的 token（%v），粘贴一个再保存", err)}
-			}
-			token = old
-		}
-
-		var id Identity
-		if verifyIt {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
-			got, err := verify(ctx, cfg.Server, token)
-			if err != nil {
-				return savedMsg{err: err}
-			}
-			id = got
-		}
-
-		cfgPath, err := saveConfig(cfg)
-		if err != nil {
-			return savedMsg{err: fmt.Errorf("保存配置失败: %w", err)}
-		}
-		if err := saveToken(cfg.TokenFile, token); err != nil {
-			return savedMsg{err: fmt.Errorf("保存 token 失败: %w", err)}
-		}
-		envP, err := writeEnv(cfg)
-		if err != nil {
-			return savedMsg{err: fmt.Errorf("写 env 失败: %w", err)}
-		}
-		return savedMsg{
-			cfg: cfg, cfgPath: cfgPath, envPath: envP,
-			id: id, verified: verifyIt, masked: maskToken(token),
-		}
-	}
-}
-
-func (m model) applySaved(msg savedMsg) (tea.Model, tea.Cmd) {
-	m.state = stateForm
-	if msg.err != nil {
-		m.noteBad = true
-		m.note = msg.err.Error()
-		switch {
-		case errors.Is(msg.err, ErrAuth):
-			m.note += "。没有写入任何文件；换一个 token 再试"
-			m.setFocus(1)
-		case m.verifying:
-			m.note += "。没有写入；修好后按 enter 重试，或 ctrl+s 跳过验证直接保存"
-		}
-		return m, textinput.Blink
-	}
-
-	m.cfg = msg.cfg
-	m.grpcWeb = msg.cfg.GRPCWeb
-	m.cfgPath = msg.cfgPath
-	m.envPath = msg.envPath
-	m.id = msg.id
-	m.verified = msg.verified
-	m.masked = msg.masked
-	m.hasToken = true
-	m.fields[0].SetValue(msg.cfg.Server)
-	m.fields[1].SetValue("")
-	m.fields[1].Placeholder = "留空 = 沿用现有 token"
-	m.fields[2].SetValue(shortenHome(msg.cfg.TokenFile))
-	m.state = stateDone
-	return m, nil
-}
-
-func (m model) View() string {
-	switch m.state {
-	case stateForm:
-		return "\n" + m.viewForm() + "\n"
-	case stateWorking:
-		return "\n" + m.viewWorking() + "\n"
-	default:
-		return "\n" + m.viewDone() + "\n"
-	}
-}
-
-func (m model) title() string {
-	return " " + styles.Title.Render("argo-token") +
-		styles.Dim.Render("  v"+version+"  配置 Argo CD CLI")
-}
-
-func (m model) viewForm() string {
-	var b strings.Builder
-	b.WriteString(m.title() + "\n")
-	b.WriteString(styles.Dim.Render("  填好服务器、粘贴 token，验证通过后写入本机；argocd 每次调用自己带 token。") + "\n\n")
-
-	for i, f := range m.fields {
-		cursor := "  "
-		label := styles.Label
-		if i == m.focus {
-			cursor = styles.Accent.Render("❯ ")
-			label = label.Foreground(lipgloss.AdaptiveColor{Light: "#0F172A", Dark: "#E2E8F0"})
-		}
-		b.WriteString(" " + cursor + label.Render(fieldLabels[i]) + f.View() + "\n")
-		if i == 1 && m.hasToken {
-			b.WriteString("    " + styles.Dim.Render("已有 token "+m.masked+"，留空就是沿用它") + "\n")
-		}
-	}
-
-	toggle := styles.Dim.Render("[关]")
-	if m.grpcWeb {
-		toggle = styles.Good.Render("[开]")
-	}
-	b.WriteString("   " + styles.Label.Render("grpc-web") + toggle +
-		styles.Dim.Render("  ctrl+t 切换（服务器在反向代理后面时开）") + "\n")
-
-	b.WriteString("\n")
-	if m.cfg != nil && m.cfg.Server != "" {
-		b.WriteString("   " + styles.Dim.Render("当前配置: "+m.cfg.Server+"   "+shortenHome(m.cfg.TokenFile)) + "\n")
-	}
-	if m.note != "" {
-		line := "   " + styles.Warn.Render("! "+m.note)
-		if m.noteBad {
-			line = "   " + styles.Bad.Render("✗ "+m.note)
-		}
-		b.WriteString(line + "\n")
-	}
-
-	b.WriteString("\n")
-	b.WriteString(styles.Hints(
-		"↑↓", "切字段", "enter", "下一个/保存验证", "ctrl+s", "跳过验证保存",
-		"ctrl+t", "grpc-web", "esc", "退出",
-	))
-	return b.String()
-}
-
-func (m model) viewWorking() string {
-	label := "正在保存…"
-	if m.verifying {
-		label = "正在连 " + strings.TrimSpace(m.fields[0].Value()) + " 验证 token…"
-	}
-	return " " + m.spin.View() + " " + styles.Text.Render(label) + "\n\n" +
-		styles.Hints("esc", "退出")
-}
-
-func (m model) viewDone() string {
-	var b strings.Builder
-	if m.verified {
-		b.WriteString(" " + styles.Good.Render("✓ 已写入并验证") + "\n\n")
-	} else {
-		b.WriteString(" " + styles.Warn.Render("✓ 已保存（没有联网验证）") + "\n\n")
-	}
-
-	row := func(label, value string) string {
-		return "   " + styles.Label.Render(label) + styles.Text.Render(value) + "\n"
-	}
-	if m.cfg != nil {
-		b.WriteString(row("服务器", m.cfg.Server))
-	}
-	if m.id.User != "" {
-		who := m.id.User
-		if m.id.ServerVersion != "" {
-			who += "，argocd " + m.id.ServerVersion
-		}
-		b.WriteString(row("身份", who))
-	}
-	b.WriteString(row("token", m.masked+"  "+shortenHome(m.tokenFile())))
-	b.WriteString(row("配置", shortenHome(m.cfgPath)))
-	b.WriteString(row("env", shortenHome(m.envPath)))
-
-	b.WriteString("\n")
-	b.WriteString(styles.Dim.Render("   之后直接在 shell 里跑（不用重开）:") + "\n")
-	b.WriteString(styles.Accent.Render("     argocd app list") + "\n")
-	if m.cfg != nil && m.cfg.GRPCWeb {
-		b.WriteString(styles.Dim.Render("   （env 里已经带了 --grpc-web，不用手加）") + "\n")
-	}
-
-	b.WriteString("\n")
-	b.WriteString(styles.Hints("enter", "继续修改", "q", "退出"))
-	return b.String()
-}
-
-func (m model) tokenFile() string {
-	if m.cfg != nil {
-		return m.cfg.TokenFile
-	}
-	return ""
-}
-
-func runTUI() int {
-	if !isTerminal(os.Stdout) || !isTerminal(os.Stdin) {
-		fmt.Fprintln(os.Stderr, "TUI 需要真终端。非交互环境请用: argo-token set -server URL（token 走 stdin）")
-		return 2
-	}
-	p := tea.NewProgram(newModel(), tea.WithAltScreen())
-	if _, err := p.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "TUI 启动失败: %v\n", err)
-		return 2
-	}
-	return 0
 }

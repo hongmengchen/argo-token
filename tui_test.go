@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -39,7 +40,7 @@ func TestSaveCmdWritesAfterVerify(t *testing.T) {
 	if strings.TrimSpace(string(tok)) != "good-token" {
 		t.Errorf("token 内容不对: %q", tok)
 	}
-	if st, _ := os.Stat(tokenPath); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(tokenPath); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("token 权限应为 0600: %v", st.Mode().Perm())
 	}
 
