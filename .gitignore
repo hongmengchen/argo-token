@@ -1,3 +1,5 @@
 /argo-token
 *.test
 /.claude/skills/argo-token/
+
+/v2/out/
