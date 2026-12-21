@@ -15,6 +15,9 @@ import (
 var version = "0.1.3"
 
 func main() {
+	if handleV2(os.Args[1:], os.Stdout) {
+		return
+	}
 	os.Exit(run(os.Args[1:]))
 }
 
