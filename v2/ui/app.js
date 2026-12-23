@@ -85,7 +85,7 @@ function render() {
     ) : null,
     el('section', { class: 'card' },
       el('h2', null, '更新凭据'),
-      el('form', { onSubmit: onSubmit },
+      el('div', null,
         el('div', { class: 'field' },
           el('label', { for: 'server' }, 'Argo CD 服务器地址'),
           el('input', {
@@ -100,7 +100,8 @@ function render() {
             id: 'token', class: 'input mono', type: 'password', autocomplete: 'off',
             placeholder: '粘贴新的 Argo CD token',
             value: state.token, disabled: busy,
-            onInput: e => { state.token = e.target.value }
+            onInput: e => { state.token = e.target.value },
+            onKeydown: e => { if (e.key === 'Enter') onSubmit(e) }
           })
         ),
         el('div', { class: 'row' },
@@ -114,7 +115,7 @@ function render() {
           )
         ),
         el('div', { class: 'actions' },
-          el('button', { type: 'submit', class: 'primary', disabled: busy }, state.busy === 'set' ? '保存中…' : '保存并验证'),
+          el('button', { type: 'button', class: 'primary', disabled: busy, onClick: onSubmit }, state.busy === 'set' ? '保存中…' : '保存并验证'),
           s?.tokenPresent ? el('button', { type: 'button', class: 'danger', disabled: busy, onClick: onClear }, state.busy === 'clear' ? '清除中…' : '清除 Token') : null
         )
       )
@@ -171,7 +172,7 @@ async function runCheck() {
 }
 
 async function onSubmit(e) {
-  e.preventDefault()
+  e?.preventDefault?.()
   if (!state.server.trim()) return setNotice('warn', '请填写 Argo CD 服务器地址')
   if (!state.token.trim()) return setNotice('warn', '请粘贴新的 token')
   state.busy = 'set'
