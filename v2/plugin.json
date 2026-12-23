@@ -1,15 +1,17 @@
 {
   "id": "argo-token",
   "name": "Argo Token",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "protocol": 2,
   "engines": { "harnessDesk": "^2.0.0" },
   "platforms": ["win32-x64"],
   "entries": {
+    "gui": "ui/index.html",
+    "service": { "runtime": "native", "file": "argo-token.exe", "args": ["hd-service"] },
     "cli": { "runtime": "native", "file": "argo-token.exe" },
     "tui": { "runtime": "native", "file": "argo-token.exe" }
   },
-  "methods": [],
+  "methods": ["status", "check", "set", "clear"],
   "permissions": [],
   "contributes": { "label": "Argo 凭据", "background": true }
 }
