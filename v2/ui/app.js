@@ -12,23 +12,7 @@ const state = {
   noVerify: false,
 }
 
-function el(tag, attrs, ...children) {
-  const node = document.createElement(tag)
-  if (attrs) {
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v === undefined || v === null || v === false) continue
-      if (k === 'class') node.className = v
-      else if (k.startsWith('on')) node.addEventListener(k.slice(2).toLowerCase(), v)
-      else if (k === 'checked' || k === 'disabled' || k === 'selected') node[k] = !!v
-      else node.setAttribute(k, v === true ? '' : String(v))
-    }
-  }
-  for (const child of children.flat()) {
-    if (child === null || child === undefined || child === false) continue
-    node.append(typeof child === 'string' ? document.createTextNode(child) : child)
-  }
-  return node
-}
+const { el, badge, notice } = window.credentialUI
 
 function badgeInfo() {
   if (state.check) {
@@ -53,14 +37,14 @@ function render() {
       el('div', { class: 'head-title' },
         el('h1', null, 'Argo Token'),
         s?.version ? el('span', { class: 'version' }, 'v' + s.version) : null,
-        el('span', { class: 'badge ' + cls }, el('span', { class: 'dot' }), label)
+        badge(cls, label, true)
       ),
       el('div', { class: 'actions' },
         el('button', { disabled: busy, onClick: () => runCheck() }, state.busy === 'check' ? '验证中…' : '验证连接'),
         el('button', { disabled: busy, onClick: () => load() }, state.busy === 'load' ? '刷新中…' : '刷新')
       )
     ),
-    state.notice ? el('div', { class: 'notice ' + state.notice.kind, role: 'status' }, state.notice.text) : null,
+    notice(state.notice),
     el('section', { class: 'grid' },
       el('div', { class: 'metric' },
         el('div', { class: 'metric-label' }, 'Argo CD 服务器'),
