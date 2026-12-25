@@ -1,6 +1,8 @@
 ---
-name: argo-token
+name: argo-token-use
 description: 给本机 argocd CLI 配置 Argo CD 服务器和只读 token（TUI 填写、写入 0600 文件、shell 包装函数自动注入）。当用户说 argocd 连不上/未登录/Unauthenticated、要换 Argo CD token、要把 argocd 地址写进本机、要看当前 Argo 配置或验证 token 是否还有效时使用。包含 argo-token 的 CLI 用法、退出码、文件位置与安全约束。
+metadata:
+  category: tools
 ---
 
 # argo-token
@@ -52,6 +54,8 @@ printf '%s' "$NEW_TOKEN" | argo-token set -server https://argocd.example.com
 argo-token set -server URL -token-file ~/.argocd/token -no-verify -no-grpc-web -json
 argo-token clear             # 删 token 文件，配置保留
 argo-token env               # 打印 ~/.zshrc 片段（不含 token）
+argo-token --hd-check-v2     # HD 2 脱敏 JSON 检查
+argo-token --plugin-manifest # 离线输出 Harness Terminal 插件清单（不读取配置）
 ```
 
 退出码：
@@ -124,7 +128,7 @@ env 文件不参与多端同步，是由配置生成的：每次读配置都会�
 
 ## 7. 在本仓库里改代码时
 
-- 用 `npx --yes skills@1.10.1 install --frozen-lockfile --agent claude-code` 校验或恢复锁定的构建副本；不要手工修改副本，修改 skill 应在 `hongmengchen/skills` 中进行。
+- 本仓库的 `skills/argo-token-use/SKILL.md` 是唯一维护源（由 `skill.go` 通过 `go:embed` 打进二进制）；合入 `main` 后会经 `.github/workflows/sync-skills.yml` 自动同步到 `hongmengchen/skills`。
 - 版本号在 `main.go` 的 `var version`。
 - 改完检查 `gofmt -l .`、`go vet ./...` 和 `go build -o argo-token .`。`go test ./...` 只在不挂载用户目录、凭据或配置的隔离环境中运行；不要在 Windows 主机直接运行完整测试。
 - 测试使用 `httptest` 假服务和临时配置。Windows 的用户目录还取决于 `USERPROFILE`、`APPDATA` 等，仅设置临时 `HOME` 不能保护真实配置。
