@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var version = "2.0.4"
+var version = "2.1.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "hd-service" {

@@ -1,0 +1,240 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "argo-token IPC",
+    "version": "2.0",
+    "description": "Local protocol 2. Paths are logical operation IDs. Transport is Desk IPC."
+  },
+  "paths": {
+    "/argo-token/status": {
+      "post": {
+        "operationId": "callStatus",
+        "x-ipc-arguments": [],
+        "responses": {
+          "200": {
+            "description": "Decoded IPC value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "configExists": {
+                      "type": "boolean"
+                    },
+                    "configPath": {
+                      "type": "string"
+                    },
+                    "server": {
+                      "type": "string"
+                    },
+                    "tokenFile": {
+                      "type": "string"
+                    },
+                    "tokenPresent": {
+                      "type": "boolean"
+                    },
+                    "tokenMasked": {
+                      "type": "string"
+                    },
+                    "tokenInfo": {
+                      "type": "string"
+                    },
+                    "grpcWeb": {
+                      "type": "boolean"
+                    },
+                    "envFile": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "configExists",
+                    "configPath",
+                    "server",
+                    "tokenFile",
+                    "tokenPresent",
+                    "tokenMasked",
+                    "grpcWeb",
+                    "envFile"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/argo-token/check": {
+      "post": {
+        "operationId": "callCheck",
+        "x-ipc-arguments": [],
+        "responses": {
+          "200": {
+            "description": "Decoded IPC value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "string"
+                    },
+                    "issuer": {
+                      "type": "string"
+                    },
+                    "serverVersion": {
+                      "type": "string"
+                    },
+                    "server": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/argo-token/set": {
+      "post": {
+        "operationId": "callSet",
+        "x-ipc-arguments": [
+          "input"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "server": {
+                        "type": "string"
+                      },
+                      "token": {
+                        "type": "string",
+                        "format": "password",
+                        "writeOnly": true
+                      },
+                      "grpcWeb": {
+                        "type": "boolean"
+                      },
+                      "noVerify": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "server",
+                      "token"
+                    ]
+                  }
+                },
+                "required": [
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decoded IPC value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "server": {
+                      "type": "string"
+                    },
+                    "tokenMasked": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "object",
+                      "properties": {
+                        "user": {
+                          "type": "string"
+                        },
+                        "issuer": {
+                          "type": "string"
+                        },
+                        "serverVersion": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "user",
+                        "issuer",
+                        "serverVersion"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "server",
+                    "tokenMasked"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/argo-token/clear": {
+      "post": {
+        "operationId": "callClear",
+        "x-ipc-arguments": [],
+        "responses": {
+          "200": {
+            "description": "Decoded IPC value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {}
+  }
+}
